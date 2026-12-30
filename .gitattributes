@@ -1,1 +1,2 @@
-game.html filter=lfs diff=lfs merge=lfs -text
+game.html -filter -diff -merge -text
+statue.bin -filter -diff -merge -text

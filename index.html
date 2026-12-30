@@ -210,7 +210,7 @@ html.intro #introv,#introv.iv-live{display:block}
 <script>
 /* Intro plays across all platforms (iOS, macOS, Windows, Android, etc.), once per tab session. Reduce Motion: a still, locked frame that fades (no rotation). */
 (function(){try{var calm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches,seen=false;try{seen=sessionStorage.getItem('ivSeen')==='1'}catch(e){}
-if(!seen){document.documentElement.classList.add('intro');if(calm)document.documentElement.classList.add('intro-still');try{sessionStorage.setItem('ivSeen','1')}catch(e){}/* failsafe: the site can never stay behind a black screen */setTimeout(function(){var h=document.documentElement;if(h.classList.contains('intro')){h.classList.remove('intro');var o=document.getElementById('introv');if(o&&o.parentNode)o.parentNode.removeChild(o)}},15000)}}catch(e){}})();
+if(!seen && location.hash!=='#world'){document.documentElement.classList.add('intro');if(calm)document.documentElement.classList.add('intro-still');try{sessionStorage.setItem('ivSeen','1')}catch(e){}/* failsafe: the site can never stay behind a black screen */setTimeout(function(){var h=document.documentElement;if(h.classList.contains('intro')){h.classList.remove('intro');var o=document.getElementById('introv');if(o&&o.parentNode)o.parentNode.removeChild(o)}},15000)}}catch(e){}})();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 </head><body>
@@ -6916,11 +6916,7 @@ W.__lvIntroState=state; /* exposed for QA only */
 if(QA&&QA>=T_HP)release();
 })();
 </script>
-<script>/* warm the HD world assets in the background once the page is idle (skipped on data-saver / slow connections) */
-(function(){var c=navigator.connection||{};if(c.saveData||/(^|-)2g$/.test(c.effectiveType||''))return;
-function go(){if(typeof WORLD!=='undefined'&&WORLD.prefetch)WORLD.prefetch()}
-function arm(){setTimeout(function(){(window.requestIdleCallback||function(f){setTimeout(f,1)})(go,{timeout:8000})},2500)}
-if(document.readyState==='complete')arm();else addEventListener('load',arm)})();</script>
+
 
 <script id="lv-motion">
 /* =====================================================================
