@@ -271,6 +271,23 @@ const RS=(()=>{const a=Math.atan2(B[0]-CA.x,B[1]-CA.z);return{x:CA.x+222*Math.si
    for(const h of HUBS){const dd=Math.hypot(x-h.x,z-h.z);dr=Math.min(dr,Math.max(0,dd-h.pr));if(dd<h.Ro+8){const w=1-sst(h.Ro+1.6,h.Ro+8,dd);if(w>0)hg[ix]=mixn(hg[ix],h.y,w)}}
    rg[ix]=dr}}
  const rdAt=(x,z)=>rg[gi(x,z)],roadAt=RAF.roadAt,hubs=RAF.hubs;
+ // Victorium: grade one continuous snowy path and a level fight area.
+ // Modify the same samples used by the visible mesh and ground physics.
+ const crest=hAt(139,-192),base=hAt(117,-192);
+ const rise=cl(crest-base,-5,5);
+ for(let j=0;j<G;j++){
+  const dz=j*CELL-HALF+192;if(Math.abs(dz)>19)continue;
+  for(let i=0;i<G;i++){
+   const x=i*CELL-HALF;
+   const trail=Math.hypot(x-cl(x,115,139),dz)-4.6;
+   const arena=Math.hypot(x-139,dz)-11;
+   const d=Math.min(trail,arena);if(d>=7)continue;
+   const n=j*G+i;
+   const weight=(1-sst(0,7,d))*sst(7,11,rg[n])*sst(w0(ig[n])+3,w0(ig[n])+7,dg[n]);
+   const grade=crest-rise*(1-sst(115,129,x));
+   hg[n]=mixn(hg[n],grade,weight)
+  }
+ }
  /* Doomsburg windmill stands out in the fields, clear of the houses */
 const WM={x:283,z:-4};
  const mo=wx.mo,snowAmt=wx.type==='snow'?.9:wx.type==='frost'?.7:(mo===11||mo===0||mo===1)?.55:(mo===10||mo===2)?.25:0,autumn=(mo>=8&&mo<=10)?1:0;
@@ -312,6 +329,7 @@ const WM={x:283,z:-4};
   if(dAt(x,z)<w0(iAt(x,z))+3||rdAt(x,z)<13||Math.hypot(x-WM.x,z-WM.z)<40)continue;let bad=false;for(const s of sites)if(Math.hypot(x-s.x,z-s.z)<s.ex){bad=true;break}if(bad)continue;
   const hx=hAt(x+1,z)-hAt(x-1,z),hz=hAt(x,z+1)-hAt(x,z-1);if(Math.hypot(hx,hz)>1.2)continue;
   const s=.8+rnd()*.9+dw*.3,isC=h>16||dw>.5||rnd()<.6,pal=dw>.5?dark:conif,c=(isC?pal:broad)[Math.floor(rnd()*3)],sn=snowAmt*.8,top=mix3(c,[.95,.97,1],sn);
+  if(Math.hypot(x-139,z+192)<12||Math.hypot(x-cl(x,115,139),z+192)<4.6)continue;
   tr.box(x,h-.3,z,.5*s,2.2*s,.5*s,bark);
   if(isC){tr.cone(x,h+1.2*s,z,2*s,3*s,6,c);tr.cone(x,h+2.8*s,z,1.5*s,2.8*s,6,mix3(c,top,.6));tr.cone(x,h+4.2*s,z,1*s,2.4*s,6,top)}
   else{tr.cone(x,h+1.4*s,z,2.1*s,2.2*s,7,c);tr.cone(x,h+2.9*s,z,1.6*s,2*s,7,mix3(c,top,.5))}
@@ -4586,7 +4604,12 @@ function assign(){
  let [k,id]=step(),room=inside(k)?k:null;
  if(room&&g.int?.k!==k){loc={room,x:0,z:0,y:IY,pending:true};return}
  let p=labels.find(l=>l.id===k)?.to,a=(index()*2.4+s.i*.71),r=k==='dd'?23:k==='wa'?33:16,x,z;
- if(room){x=s.j%2?2:-2;z=k==='castle'?([3,-5,-11,-15,-21][s.i-26]||-21)-s.j*1.4:4-s.j*2}
+ if(k==='mv'&&!room){
+  // Route, camp, vault, guardian and journal in walking order.
+  x=s.side>=0?139:s.i===13?(s.j===1?117:124):[131,139,146][s.j]??139;
+  z=-192
+ }
+ else if(room){x=s.j%2?2:-2;z=k==='castle'?([3,-5,-11,-15,-21][s.i-26]||-21)-s.j*1.4:4-s.j*2}
  else if(k==='cd'){[x,z]=entW(SC.ent.find(e=>e.k==='castle'),0,171)}
  else if(!s.i&&!s.j){const t=SC.Tr;x=t.B[0]-t.Nn[0]*39;z=t.B[1]-t.Nn[1]*39}
  else if(k==='wa'||k==='ct'){const t=SC.Tr,S=k==='wa'?t.ACA:t.CIT,f=k==='wa'?t.V1:t.TW;[x,z]=entW({x:S.x,z:S.z,ang:Math.atan2(f.x-S.x,f.z-S.z)},Math.cos(a)*7,(k==='wa'?57:32)+Math.sin(a)*4)}
@@ -4594,12 +4617,34 @@ function assign(){
  let v=spot(x,z,room,0,room?12:60)||spot(SC.Tr.TW.x,SC.Tr.TW.z,false,10);
  loc={...v,room};last='';
 }
+function mountainLanding(target){
+ // Check the whole approach, including ground clearance on both sides.
+ for(const radius of [3.15,2.4,1.8]){
+  for(let i=0;i<16;i++){
+   const a=i*Math.PI/8,dx=-Math.cos(a),dz=Math.sin(a);
+   let p=target;
+   for(let j=1;j<=12;j++){
+    const x=target.x+dx*radius*j/12,z=target.z+dz*radius*j/12,y=gndH(x,z);
+    if(!Number.isFinite(y)||Math.abs(y-p.y)>.7*radius/12||hit(x,z)||
+       hit(x+.35*dz,z-.35*dx)||hit(x-.35*dz,z+.35*dx)){p=null;break}
+    p={x,y,z}
+   }
+   if(p&&safe(p.x,p.z)&&Math.abs(p.y-target.y)<1.15)return p
+  }
+ }
+ return null
+}
 function travel(){
  if(!step()||battle||g.tr||g.sb)return;if(locked()){gate();return}
  if(g.flyOn||g.car){show('Travel unavailable','Land or leave the vehicle first.');btn('Resume',close);return}
  close();let k=step()[0];if(g.int&&g.int.k!==k){if(GIC)grOff();else intOff()}
  if(inside(k)&&!g.int)grOn(k);
- assign();let p=spot(loc.x,loc.z,loc.room,loc.room?3:7,loc.room?5:12)||spot(loc.x,loc.z,loc.room,2,6)||loc;
+ assign();
+ let p=k==='mv'?mountainLanding(loc):spot(loc.x,loc.z,loc.room,loc.room?3:7,loc.room?5:12);
+ p=p||spot(loc.x,loc.z,loc.room,2,k==='mv'?3:6)||loc;
+ if(k==='mv'){
+  resetInput();Object.assign(g,{air:0,land:0,at:0,coy:0,wade:false,landing:false,pad:null,returnPose:null})
+ }
  Object.assign(g,p,{cy:p.y,vy:0,vx:0,vz:0,act:null,grounded:true,jumping:false,stepOff:0,cd:0,face:Math.atan2(loc.x-p.x,loc.z-p.z)});
  Object.assign(scam,{tx:g.x,ty:g.y+1.45,tz:g.z,yaw:g.face+Math.PI,pitch:.22});g.lookT=2
 }
@@ -4959,7 +5004,7 @@ function tick(dt,t){
  if(last!==txt){
  last=txt;$('.qtag').textContent=(s.side>=0?'CITIZEN  /  '+(s.side+1):s.i?'ACT '+Math.ceil(s.i/6)+'   /   '+String(s.i).padStart(3,'0'):'PROLOGUE')+'    ·    '+name(k);
  $('.qt').textContent=mission().title;objective(task,k,id);
- $('.go').textContent=near?'E  Interact':d<12?dist+'  •  Approach':'G  '+dist;
+ $('.go').textContent=near?'E  Interact':k!=='mv'&&d<12?dist+'  •  Approach':'G  '+dist;
  $('.aim').hidden=!near||!!battle;$('.go').hidden=!!battle;$('.arrow').hidden=!isFinite(d)||near;
  }
 }
@@ -4986,7 +5031,7 @@ function start(){
  root.onpointerdown=e=>e.stopPropagation();root.addEventListener('click',e=>e.stopPropagation());
  $('.dash').onclick=()=>motion.request(g.lockMotion,'dash');
  $('.evade').onclick=()=>motion.request(g.lockMotion,'dodge');
- $('.journal').onclick=journal;$('.aim').onclick=interact;$('.go').onclick=()=>{if(!locked()&&distance()>4.6&&distance()<12){scam.yaw=Math.atan2(g.x-loc.x,g.z-loc.z);return}interact()};
+ $('.journal').onclick=journal;$('.aim').onclick=interact;$('.go').onclick=()=>{if(step()?.[0]!=='mv'&&!locked()&&distance()>4.6&&distance()<12){scam.yaw=Math.atan2(g.x-loc.x,g.z-loc.z);return}interact()};
  ['.shoot','.pulse','.block','.melee'].forEach((v,i)=>$(v).onclick=()=>attack(i));
  window.addEventListener('keydown',ev=>{
  if(!g.on||ev.altKey||ev.ctrlKey||ev.metaKey)return;
