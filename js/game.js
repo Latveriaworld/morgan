@@ -4204,7 +4204,8 @@ function show(title,body,tag='THE SILENT REGISTER'){
 }
 function close(){stopSpeech();panel.onclick=lineNext=null;paused=false;panel.hidden=true;panel.innerHTML='';resetInput()}
 // Only the existing Learning section owns course progress. Count the consecutive completed lessons.
-const milestones=[0,0,0,5,10,19,29,32,36,40,43,47,52,54,57,60,62,65,67,71,76,80,84,87,91,95,99,102,106,110,113];
+// Chapter One opens with three missions. The remaining 28 gates end at lesson 50.
+const milestones=[0,0,0,2,4,5,7,9,11,13,14,16,18,20,21,23,25,27,29,30,32,34,36,38,39,41,43,45,46,48,50];
 let learned=0,owner='',worldActive=false,changing=false;
 function account(){try{return localStorage.getItem('latverian-uid')||''}catch{return ''}}
 function sync(){
@@ -4501,7 +4502,7 @@ function settings(){
   changeMix(input.dataset.mix,val)
  };
  btn('Restore audio & test',()=>{SND.restore();show('The Midnight Bell','');sequence(['7'],settings)});
- if(!practice&&s.i>=10&&learned>=43)btn('Replay The River Records',()=>{show('The River Records','');sequence(['37','38'],settings)});
+ if(!practice&&s.i>=10&&learned>=milestones[10])btn('Replay The River Records',()=>{show('The River Records','');sequence(['37','38'],settings)});
  btn(SND.on?'Sound on':'Sound off',()=>{SND.toggle();settings()});
  btn(SND.vo?'Voices on':'Voices off',()=>{SND.vo=!SND.vo;settings()});
  btn('Check Tony and Red Guardian',()=>{show('The Midnight Bell','');sequence(['7'],settings)});
