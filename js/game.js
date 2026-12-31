@@ -4591,7 +4591,7 @@ function beginPractice(){
 }
 function startBattle(short=false){
  close();let id=step()[1].slice(1),max=150+4*s.i;
- battle={id,max,hp:max,life:100,phase:0,wait:1.15,guard:0,chain:0,streak:0,age:0,targets:[],home:{...loc}};
+ battle={id,max,hp:max,velX:0,velZ:0,life:100,phase:0,wait:1.15,guard:0,chain:0,streak:0,age:0,targets:[],home:{...loc}};
  $('.fight').hidden=false;
  const s0=g.lockMotion=motion.begin(g,loc,id);
  if(npc&&npc.m.visible)s0.enemyYaw=npc.m.rotation.y;
@@ -4635,6 +4635,10 @@ function combatTime(dt){
  const slowPart=Math.min(dt,b.slowTime);b.slowTime-=slowPart;
  return (dt-slowPart*.57)*(b.cine==='strike'?.48:1)
 }
+const pulseRange=15,blastSpeed=40;
+function reportShot(b,text){
+ b.report=text;b.reportUntil=b.age+1.05
+}
 function attack(k){
  const b=battle;
  if(!b||paused||!npc||b.cine||b.ending||b.down||b.stun||b.move.mode||b.move.pending)return;
@@ -4647,7 +4651,9 @@ function attack(k){
   if(ward>0)return;ward=2.55;shield=.79;ring(g,1.6,0x64eaff,.78);sound(930);return
  }
  if(shield>0||k===1&&b.pulse>0||k===0&&b.bolt)return;
- if(k===1)b.pulse=4.6;
+ if(k===1&&Math.hypot(g.x-loc.x,g.z-loc.z)>pulseRange){
+  reportShot(b,'Pulse · move within 15 m');return
+ }
  b.ai.observe(k);
  const [wind,active,out]=attacks[k];
  b.act={k,wind,active,total:wind+active+out,t:0};b.move.busy=true;
@@ -4749,12 +4755,15 @@ function advanceHits(b,dt){
    if(a.t>=a.wind){
     a.fired=true;b.fx.light(null);
     if(k===0){
-     const dx=loc.x-origin.x,dy=loc.y+b.lift+1.14-origin.y,dz=loc.z-origin.z,d=Math.hypot(dx,dy,dz)||1;
+     // Lead normal strafing. Once released, the bolt follows a straight path.
+     const lead=Math.min(.35,Math.hypot(loc.x-origin.x,loc.z-origin.z)/blastSpeed);
+     const dx=loc.x+b.velX*lead-origin.x,dy=loc.y+b.lift+Math.min(1.14,npc.h*.62)-origin.y,dz=loc.z+b.velZ*lead-origin.z,d=Math.hypot(dx,dy,dz)||1;
      if(clearPath(g,{...origin,y:g.y}))b.bolt={...origin,dx:dx/d,dy:dy/d,dz:dz/d,travel:0};
-     else b.fx.burst(origin,0x91dcff,false);
+     else{b.fx.burst(origin,0x91dcff,false);reportShot(b,'Blast · obstructed')}
      SND.T({f:1350,f2:150,d:.25,g:.16})
     }else{
-     b.wave={x:g.x,y:g.y,z:g.z,r:0};SND.T({f:210,f2:32,d:.55,g:.28})
+     b.pulse=3.2;
+     b.wave={x:g.x,y:g.y,z:g.z,r:0,prev:Math.hypot(loc.x-g.x,loc.z-g.z)};SND.T({f:210,f2:32,d:.55,g:.28})
     }
    }
   }
@@ -4775,27 +4784,44 @@ function advanceHits(b,dt){
  b.move.busy=!!(b.act||b.stun||b.down||b.ending);
  const p=b.bolt;
  if(p&&!b.ending){
-  const steps=Math.ceil(32*dt/.13),h=32*dt/steps;
+  const steps=Math.ceil(blastSpeed*dt/.12),h=blastSpeed*dt/steps;
   for(let i=0;i<steps;i++){
    p.x+=p.dx*h;p.y+=p.dy*h;p.z+=p.dz*h;p.travel+=h;
-   if(p.travel>18||camBlocked(p.x,p.y,p.z,!!g.int)){
+   if(p.travel>24||camBlocked(p.x,p.y,p.z,!!g.int)){
+    reportShot(b,p.travel>24?'Blast · missed':'Blast · obstructed');
     b.fx.burst(p,0x92ebff,false);b.bolt=null;break
    }
-   if(Math.hypot(loc.x-p.x,loc.z-p.z)<b.move.space-.77&&p.y>=loc.y+b.lift&&p.y<loc.y+b.lift+npc.h+.1){
-    strike(p,12,false,4);b.bolt=null;break
+   if(Math.hypot(loc.x-p.x,loc.z-p.z)<b.move.space-.65&&p.y>=loc.y+b.lift-.12&&p.y<loc.y+b.lift+npc.h+.12){
+    const hp=b.hp;
+    strike(p,22,false,6);
+    reportShot(b,hp===b.hp?'Blast · blocked':'Blast −'+Math.ceil(hp-b.hp));b.bolt=null;break
    }
   }
   b.fx.bolt(b.bolt)
  }
  const w=b.wave;
  if(w&&!b.ending){
-  w.r+=dt*17;
+  const last=w.r;
+  w.r=Math.min(pulseRange,w.r+dt*26);
   const dx=loc.x-w.x,dz=loc.z-w.z,d=Math.hypot(dx,dz)||.001;
-  if(!w.hit&&Math.abs(d-w.r)<.81&&d<=10&&Math.abs(w.y-loc.y-b.lift)<1.3&&clearPath(w,loc)){
-   w.hit=true;b.guard=0;
-   strike({x:loc.x-.44*dx/d,y:loc.y+b.lift+.96,z:loc.z-.44*dz/d},33+Math.min(6,s.helped.length*2),true,24)
+  // Sweep the expanding front against the opponent's previous and current positions.
+  const gap=w.prev-last,now=d-w.r;
+  w.prev=d;
+  if(!w.hit&&Math.min(gap,now)<=.45&&Math.max(gap,now)>=-.45&&d<=pulseRange){
+   if(b.lift>1.3||Math.abs(w.y-loc.y)>2)w.miss='Pulse · above wave';
+   else if(!clearPath(w,loc))w.miss='Pulse · obstructed';
+   else{
+    const hp=b.hp,guard=b.guard>0;
+    w.hit=true;b.guard=0;
+    strike({x:loc.x-.44*dx/d,y:loc.y+b.lift+.96,z:loc.z-.44*dz/d},45+Math.min(6,s.helped.length*2),true,26);
+    reportShot(b,(guard?'Guard broken':'Pulse')+' −'+Math.ceil(hp-b.hp))
+   }
   }
-  if(w.r>=10)b.wave=null;b.fx.ripple(b.wave)
+  if(w.r>=pulseRange){
+   if(!w.hit)reportShot(b,w.miss||'Pulse · out of range');
+   b.wave=null
+  }
+  b.fx.ripple(b.wave)
  }
 }
 
@@ -4826,11 +4852,16 @@ function duel(dt){
  show(b.life<=0?'Armour depleted':'Out of range','Your last objective is saved. Time your shield just before impact.');btn('Retry',retry);if(practice){btn('Exit practice',()=>location.replace('world.html'));return}btn('Withdraw',()=>{clear();close();assign()});return
  }
  if(!practice&&id==='deadpool'&&b.streak<=0&&b.hp>0)b.hp=Math.min(b.max*[0,1,.599,.249][b.stage],b.hp+dt*3);
- b.ai.tick(dt);b.ai.pose(dt);b.director.check();if(b.cine)return;
+ const ox=loc.x,oz=loc.z;
+ b.ai.tick(dt);b.ai.pose(dt);
+ const rate=1-Math.exp(-dt*22);
+ b.velX+=rate*(cl((loc.x-ox)/dt,-4,4)-b.velX);
+ b.velZ+=rate*(cl((loc.z-oz)/dt,-4,4)-b.velZ);
+ b.director.check();if(b.cine)return;
   if(npc)npc.m.rotation.x+=( (b.flinch?-.12:0)-npc.m.rotation.x)*(1-Math.exp(-30*dt));
 
  root.classList.toggle('hit',b.flash>0);
- $('.enemy').textContent=['','I','II','III'][b.stage]+'   '+actors[id]+'   '+Math.ceil(b.hp)+' / '+b.max;
+ $('.enemy').textContent=['','I','II','III'][b.stage]+'   '+actors[id]+'   '+Math.ceil(b.hp)+' / '+b.max+(b.age<b.reportUntil?'  ·  '+b.report:'');
  const danger=$('.danger');
  const info=b.ai.status()||(b.guard?'Barrier':slow>0?'Webbed':feedback);
  const label=b.fall?'Knockdown':b.phase?info:b.down?'Recovering':info;
