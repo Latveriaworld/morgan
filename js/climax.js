@@ -15,7 +15,7 @@ window.LVClimax=(()=>{
   const T=THREE,m=b.move,root=new T.Group(),$=io.$,ui=$('.climax'),headline=$('.ctitle'),sub=$('.csub'),meter=$('.cfill'),tap=$('.ctap');
   io.scene.add(root);
   let time=0,elapsed=0,mode='intro',power=.38,lastTap=-1,nextSpark=0,pulse=0,side=0,disposed=false;
-  let music=null,gain=null,playing=false,impactDone=false,rankTime=0;
+  let musicContext=null,music=null,gain=null,playing=false,impactDone=false,rankTime=0;
   const short=io.short,opening=short?.88:2.15;
   const a=new T.Vector3(),z=new T.Vector3(),meet=new T.Vector3(),up=new T.Vector3(0,1,0),axis=new T.Vector3();
   const view=new T.Vector3(),focus=new T.Vector3(),normal=new T.Vector3(),probe=new T.Vector3();
@@ -49,14 +49,15 @@ window.LVClimax=(()=>{
   }
   function soundTrack(){
    if(playing||!io.audio.c)return;
-   playing=true;const c=io.audio.c;
+   playing=true;const c=musicContext=io.audio.c;
    score(c)?.then(buffer=>{
-    if(!buffer||disposed||mode==='win'||mode==='lose')return;
+    if(c!==io.audio.c||!buffer||disposed||mode==='win'||mode==='lose')return;
     music=c.createBufferSource();music.loop=true;music.buffer=buffer;
     gain=c.createGain();gain.gain.value=0;music.connect(gain);gain.connect(io.audio.output||c.destination);music.start()
    })
   }
   function volume(quiet=false){
+   if(musicContext&&musicContext!==io.audio.c){musicContext=gain=music=null;playing=false}
    if(!gain)return;
    const v=quiet||!io.audio.on?0:io.mix.music*.006*(mode==='win'||mode==='lose'?sat(1-time):1);
    if(gain.target!==v){gain.target=v;gain.gain.setTargetAtTime(v,io.audio.c.currentTime,.12)}
