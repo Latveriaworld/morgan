@@ -49,7 +49,7 @@ window.LVEnemy=(()=>{
    guardRing=io.mark(p,size,colour)
   }
   function interrupt(){
-   clearWarnings();if(guardRing){io.dispose(guardRing);guardRing=null}moveSet=null;follow=false;b.guard=0;b.phase=0;b.targets=[];
+   b.lift=0;clearWarnings();if(guardRing){io.dispose(guardRing);guardRing=null}moveSet=null;follow=false;b.guard=0;b.phase=0;b.targets=[];
    reaction=null;punish=false;repeats=0;press=[];lean=0;b.recover=0;
    enter('recover',1.3)
   }
@@ -87,25 +87,36 @@ window.LVEnemy=(()=>{
     if(stuck>.24){side=-side;stuck=0}
    }else stuck=0
   }
+  let specialCount=0,lastStage=1;
   function warn(counter=false,second=false){
    clearWarnings();reaction=null;follow=second;
-   const melee=close||dist<2.65&&(counter||cycles%2===1);
-   const smash=id==='hulk',rush=melee&&!smash;
-   const title=counter?(rush?'Counter lunge':smash?'Counter smash':'Counter shot'):
+   if(lastStage!==b.stage){lastStage=b.stage;specialCount=0}
+   const variant=b.stage>1&&!counter&&!second?specialCount++%3:-1;
+   const aerial=variant===0,area=variant===1;
+   const shot=close&&b.stage===1&&!counter&&!second&&cycles%2===1&&dist>m.space+.9;
+   const melee=aerial||!shot&&!area&&(close||dist<2.65&&(counter||cycles%2===1));
+   const smash=id==='hulk'&&!shot&&!area&&!aerial,rush=melee&&!smash;
+   const title=shot?(id==='red'?'Shield throw':id==='hulk'?'Rock throw':'Quick shot'):aerial?'Skyfall':area?(b.stage===3?'Crossfire':'Rupture'):counter?(rush?'Counter lunge':smash?'Counter smash':'Counter shot'):
     second?(id==='thor'?'Second thunderbolt':'Reverse slash'):
     rush&&!close?'Close strike':name;
-   const wind=second?.62:counter?.74:rush&&!close?.78:delay;
-   const r=smash?radius:rush?(id==='red'?1.85:1.58):radius;
+   const rate=[0,1,1.18,1.39][b.stage];
+   const wind=aerial?(b.stage===3?.95:1.18):area?(b.stage===3?.86:1.04):Math.max(.54,(second?.62:counter?.74:rush&&!close?.78:delay)/rate);
+   const r=shot?1.65:aerial?2.35:area?1.8:smash?radius:rush?(id==='red'?1.85:1.58):radius;
    const target={x:g.x,y:g.y,z:g.z};
    const targets=smash?[{...p}]:[target];
-   if(!melee&&!counter){
+   if(area){
+    for(const f of [-2.9,2.9]){
+     targets.push({x:g.x+f*dz,y:g.y,z:g.z-f*dx});
+     if(b.stage===3)targets.push({x:g.x+f*dx,y:g.y,z:g.z+f*dz})
+    }
+   }else if(!melee&&!counter){
     if(id==='remy')for(const offset of [-2.8,2.8])targets.push({x:g.x+offset*dz,y:g.y,z:g.z-offset*dx});
     if(id==='haazareth')targets.push({...p});
     if(id==='thanos'){target.x-=dx*1.5;target.z-=dz*1.5}
     if(id==='invisible'){b.guard=wind*.69;brace(1.3,color)}
    }
-   moveSet={title,targets,r,wind,rush,melee,smash,counter,second,
-    power:counter?Math.round(damage*1.2):rush&&!close?15:damage,
+   moveSet={area,aerial,title,targets,r,wind,rush,melee,smash,counter,second,
+    power:aerial||area?Math.round(damage*(b.stage===3?1.23:1.08)):counter?Math.round(damage*1.2):rush&&!close?15:damage,
     travel:Math.max(0,dist-m.space-.09),dx,dz};
    b.phase=second?2:1;b.wind=b.wait=wind;b.targets=targets;
    for(const t of targets){
@@ -115,7 +126,7 @@ window.LVEnemy=(()=>{
    if(counter){punish=false;repeats=0;press=[]}
   }
   function resolve(){
-   const a=moveSet;clearWarnings();measure();
+   b.lift=0;const a=moveSet;clearWarnings();measure();
    let inside=false;
    for(const t of a.targets){
     const clear=io.clearPath(p,t);
@@ -132,11 +143,11 @@ window.LVEnemy=(()=>{
     io.hit({x:g.x-dx*.38,y:g.y+1.18,z:g.z-dz*.38},a.power,color,id);
    }else io.sound(240,.12);
    b.phase=0;b.recover=1;b.targets=[];b.guard=0;
-   if(!a.second&&!a.counter&&!b.ending&&(id==='deadpool'||id==='thor')&&dist<=reach&&io.clearPath(p,g)){
+   if(!a.aerial&&!a.area&&!a.second&&!a.counter&&!b.ending&&(id==='deadpool'||id==='thor')&&dist<=reach&&io.clearPath(p,g)){
     enter('link',.2)
    }else{
     cycles++;side=-side;nextTurn=b.age+1.65;
-    enter('recover',recovery+(contact&&!dodge?0:.28))
+    enter('recover',recovery/(b.stage===3?1.42:b.stage===2?1.2:1)+(contact&&!dodge?0:.28))
    }
   }
   function tick(dt){
@@ -149,11 +160,15 @@ window.LVEnemy=(()=>{
     b.wait=Math.max(0,timer);
     for(let i=1;i<warnings.length;i+=2)warnings[i].scale.setScalar(a.r*(.08+.92*f));
     if(a.rush){
-     const u=t=>ease(clamp((t-.48)/.49,0,1));
+     if(a.aerial){
+      const t=clamp((f-.12)/.88,0,1);
+      b.lift=(p.room?1.05:2.35)*4*t*(1-t)
+     }
+     const u=t=>ease(clamp(a.aerial?(t-.14)/.82:(t-.48)/.49,0,1));
      const l=a.travel*(u(f)-u(f-dt/a.wind));
      io.move(p,p.x+a.dx*l,p.z+a.dz*l)
     }
-    if(id==='thanos'&&!a.melee&&!a.counter)io.pull(dx,dz,dt);
+    if(id==='thanos'&&!a.area&&!a.melee&&!a.counter)io.pull(dx,dz,dt);
     if(timer<=0)resolve();
     return
    }
@@ -182,19 +197,19 @@ window.LVEnemy=(()=>{
    if(defend())return;
    if(b.flinch&&!punish)return;
    if(b.age>=nextTurn){side=-side;nextTurn=b.age+1.75}
-   const clear=dist<=reach&&io.clearPath(p,g);
+   const clear=dist<=(close&&b.stage===1&&cycles%2===1?10:reach)&&io.clearPath(p,g);
    if(timer<=0&&clear&&facing>.68&&!b.down){
     warn(punish);return
    }
    const advance=clamp((dist-range)*2.1,-speed*.69,speed);
    const lateral=side*(dist>reach?.38:!clear?speed*.84:agile?1.68:1.03);
-   walk(dt,advance,lateral)
+   const pace=b.stage===3?1.45:b.stage===2?1.22:1;walk(dt,advance*pace,lateral*pace)
   }
   function pose(dt){
    guardPose+=((b.guard>0?1:0)-guardPose)*(1-Math.exp(-dt*19));
    m.brace=guardPose;m.evadeLean=lean;
    const a=moveSet;
-   m.style=a?(a.smash?'smash':a.rush?(a.second?'backhand':'punch'):id==='thor'?'smash':'cast'):'';
+   m.style=a?(a.smash||a.aerial?'smash':a.rush?(a.second?'backhand':'punch'):id==='thor'?'smash':'cast'):'';
    m.swing=b.recover||0;
    if(state==='warn'){
     const f=clamp(1-timer/a.wind,0,1);
@@ -209,7 +224,7 @@ window.LVEnemy=(()=>{
    if(state==='recover')return 'Opening · '+Math.max(0,timer).toFixed(1)+'s';
    return ''
   }
-  return {observe,tap,tick,pose,status,interrupt,dispose(){clearWarnings();if(guardRing){io.dispose(guardRing);guardRing=null}},get state(){return state},get action(){return moveSet}}
+  return {observe,tap,tick,pose,status,interrupt,dispose(){b.lift=0;clearWarnings();if(guardRing){io.dispose(guardRing);guardRing=null}},get state(){return state},get action(){return moveSet}}
  }
  return {create,profiles}
 })();
