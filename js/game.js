@@ -2635,7 +2635,12 @@ function castleSolid(group){const cells=new Map(),T=THREE,v=[new T.Vector3,new T
    tri.clear();for(let i=0;i<=nu;i++){const u=i/nu,nw=Math.ceil(d[q]*u/(CS*.6))+1;for(let j=0;j<=nw;j++){const w=j/nw,p=u*(1-w),r=u*w,o=1-u;mark(A.x*o+Bv.x*p+Cv.x*r,A.y*o+Bv.y*p+Cv.y*r,A.z*o+Bv.z*p+Cv.z*r)}}
    for(const[k,s]of tri){let l=cells.get(k);if(!l)cells.set(k,l=[]);l.push(s[0],s[1])}}});
  return cells}
-const castleCell=(C,lx,lz)=>C.solid.get(Math.floor(lz/CS+CSN/2)*CSN+Math.floor(lx/CS+CSN/2));
+// An out-of-range column would otherwise wrap into a valid row of the castle.
+function castleCell(C,lx,lz){
+ const col=Math.floor(lx/CS+CSN/2),row=Math.floor(lz/CS+CSN/2);
+ if(col<0||col>=CSN||row<0||row>=CSN)return;
+ return C.solid.get(row*CSN+col)
+}
 /* the gate passage stays open, as it does in the ground grid */
 const gatePass=(lx,lz,y)=>Math.abs(lx)<5.6&&lz>-11&&y<10;
 /* highest castle surface at or just above the feet */
@@ -3194,9 +3199,9 @@ function paveY(x,z){const C=SC.cast;if(!C)return null;const[lx,lz]=entL(C,x,z).m
  if(a<=7&&lz>=55&&lz<=77)return C.y+.26;if((a<=63&&lz>=-63&&lz<=55)||(a<=20&&lz>=76&&lz<=80))return C.y+.24;return null}
 function gndH(x,z,fy){const Tr=SC.Tr;if(SC.dbgH)return SC.dbgH(x,z);
  {const bd=bridgeDeck(Tr,x,z);if(bd&&Math.abs(bd.l)<=bd.hw&&(fy==null||fy>bd.y-1.6))return bd.y}
+ {const e=entG(x,z);if(e!=null)return e}
  if(fy!=null){const c=castleFloor(x,z,fy);if(c!=null)return c}
  {const p=paveY(x,z);if(p!=null)return Math.max(p,Tr.hAt(x,z))}
- {const e=entG(x,z);if(e!=null)return e}
  {const m=monFloor(x,z);if(m!=null)return m}
  for(const h of Tr.hubs){const dd=Math.hypot(x-h.x,z-h.z);if(dd>h.Ro+.5)continue;
   if(dd<h.Rc-.05)return h.y+(dd<h.ri-.1?.27:dd<h.ri+.1?.27-.15*sm(h.ri-.1,h.ri+.1,dd):.12);
@@ -4570,6 +4575,8 @@ function complete(choice){
  show(endings[s.end][0],endings[s.end][1],'VICTOR VON DOOM  /  '+rank());btn('Free roam',close);announce(true,m);sequence(['E'+(s.end+1)],close)
  }else announce(true,m)
  }save();assign()
+ // The bronze latch opens the nave. Finish the dialogue before changing rooms.
+ if(loc?.pending&&loc.room==='temple'&&s.i===15&&s.j===2)travel()
 }
 function interact(){
  if(battle||!step()||paused||g.tr||g.sb)return;if(g.flyOn||g.car){travel();return}
@@ -4604,6 +4611,20 @@ function assign(){
  let [k,id]=step(),room=inside(k)?k:null;
  if(room&&g.int?.k!==k){loc={room,x:0,z:0,y:IY,pending:true};return}
  let p=labels.find(l=>l.id===k)?.to,a=(index()*2.4+s.i*.71),r=k==='dd'?23:k==='wa'?33:16,x,z;
+ // Use the front terrace and the open aisle instead of sampling behind pillars or pews.
+ if(k==='lt'&&s.i===15&&s.side<0){
+  const e=entInit().find(v=>v.k==='temple');
+  const front=(u,v)=>{const [x,z]=entW(e,u,v);return {x,z,y:gndH(x,z)}};
+  const lane=HAS3?0:2.2;
+  loc={...front(lane,s.j?10.4:11),room,landing:front(lane,14.3)};last='';return
+ }
+ if(room==='temple'){
+  const [x,z,approach]=s.i===16?[
+   [-2,-.8,1.9],[2,-2.8,-.1],[0,-4.6,-.9],[0,-7.4,-4.4]
+  ][s.j]:[0,1.8,4.8];
+  loc={x,z,y:GIC.hA(x,z,0),room,landing:{x:0,z:approach,y:GIC.hA(0,approach,0)}};
+  last='';return
+ }
  if(k==='mv'&&!room){
   // Route, camp, vault, guardian and journal in walking order.
   x=s.side>=0?139:s.i===13?(s.j===1?117:124):[131,139,146][s.j]??139;
@@ -4640,13 +4661,14 @@ function travel(){
  close();let k=step()[0];if(g.int&&g.int.k!==k){if(GIC)grOff();else intOff()}
  if(inside(k)&&!g.int)grOn(k);
  assign();
- let p=k==='mv'?mountainLanding(loc):spot(loc.x,loc.z,loc.room,loc.room?3:7,loc.room?5:12);
+ let p=loc.landing||(k==='mv'?mountainLanding(loc):spot(loc.x,loc.z,loc.room,loc.room?3:7,loc.room?5:12));
  p=p||spot(loc.x,loc.z,loc.room,2,k==='mv'?3:6)||loc;
- if(k==='mv'){
+ if(k==='mv'||loc.landing){
   resetInput();Object.assign(g,{air:0,land:0,at:0,coy:0,wade:false,landing:false,pad:null,returnPose:null})
  }
  Object.assign(g,p,{cy:p.y,vy:0,vx:0,vz:0,act:null,grounded:true,jumping:false,stepOff:0,cd:0,face:Math.atan2(loc.x-p.x,loc.z-p.z)});
  Object.assign(scam,{tx:g.x,ty:g.y+1.45,tz:g.z,yaw:g.face+Math.PI,pitch:.22});g.lookT=2
+ if(loc.landing){g.camHold=0;g.shoulder=.65;g.cd=loc.room?3.5:5;scam.pitch=loc.room?.31:.38;updAct()}
 }
 const styles={
  deadpool:['Twin slash',3.5,13,.7,0xff5050],ultron:['Target beam',1.7,26,1,0xff4433],
@@ -4993,7 +5015,7 @@ function tick(dt,t){
  R.spine?.rotateX(-.38*hitWeight);R.chest?.rotateY(.32*hitWeight);R.armr?.rotateZ(.48*hitWeight)
  }
  }}
- relic.visible=d<65&&who==='-'&&s.i!==30;if(relic.visible)relic.position.set(loc.x,loc.y,loc.z);
+ relic.visible=d<65&&who==='-'&&s.i!==30;if(relic.visible)relic.position.set(loc.x,loc.y+(loc.room==='temple'?.025:0),loc.z);
  marker.visible=!battle&&d<100;if(practice)return;
  if(marker.visible){marker.position.set(loc.x,loc.y+(npc?npc.h+.5:1.4)+Math.sin(t*3)*.1,loc.z);marker.rotation.y=t*1.5;marker.material.color.setHex(battle?0xff6248:0xffda84)}
  let dir=Math.atan2(loc.x-g.x,loc.z-g.z)-scam.yaw-Math.PI;
@@ -5004,7 +5026,7 @@ function tick(dt,t){
  if(last!==txt){
  last=txt;$('.qtag').textContent=(s.side>=0?'CITIZEN  /  '+(s.side+1):s.i?'ACT '+Math.ceil(s.i/6)+'   /   '+String(s.i).padStart(3,'0'):'PROLOGUE')+'    ·    '+name(k);
  $('.qt').textContent=mission().title;objective(task,k,id);
- $('.go').textContent=near?'E  Interact':k!=='mv'&&d<12?dist+'  •  Approach':'G  '+dist;
+ $('.go').textContent=near?'E  Interact':!loc.landing&&k!=='mv'&&d<12?dist+'  •  Approach':'G  '+dist;
  $('.aim').hidden=!near||!!battle;$('.go').hidden=!!battle;$('.arrow').hidden=!isFinite(d)||near;
  }
 }
@@ -5031,7 +5053,7 @@ function start(){
  root.onpointerdown=e=>e.stopPropagation();root.addEventListener('click',e=>e.stopPropagation());
  $('.dash').onclick=()=>motion.request(g.lockMotion,'dash');
  $('.evade').onclick=()=>motion.request(g.lockMotion,'dodge');
- $('.journal').onclick=journal;$('.aim').onclick=interact;$('.go').onclick=()=>{if(step()?.[0]!=='mv'&&!locked()&&distance()>4.6&&distance()<12){scam.yaw=Math.atan2(g.x-loc.x,g.z-loc.z);return}interact()};
+ $('.journal').onclick=journal;$('.aim').onclick=interact;$('.go').onclick=()=>{if(!loc?.landing&&step()?.[0]!=='mv'&&!locked()&&distance()>4.6&&distance()<12){scam.yaw=Math.atan2(g.x-loc.x,g.z-loc.z);return}interact()};
  ['.shoot','.pulse','.block','.melee'].forEach((v,i)=>$(v).onclick=()=>attack(i));
  window.addEventListener('keydown',ev=>{
  if(!g.on||ev.altKey||ev.ctrlKey||ev.metaKey)return;
@@ -5060,7 +5082,7 @@ function showIntro(){
  show('A Kingdom Unknown','');
  sequence(['I',g.touch?'IM':'ID'],()=>{close();announce(false,mission())})
 }
-return {start,tick,combatTime,combatPose(U,dt){motion.pose(g.lockMotion,U,dt,shot,shield);if(battle){layerPose(U);battle.director.pose(U)}},camera(cam){battle?.director?.camera(cam,scam,camBlocked)},stop(){clearTimeout(bannerTimer);waypoint=null;worldActive=false;if(root){clear();close();root.hidden=true}},get paused(){return paused},get fighting(){return !!battle},get slowed(){return slow>0}}
+return {start,tick,combatTime,combatPose(U,dt){motion.pose(g.lockMotion,U,dt,shot,shield);if(battle){layerPose(U);battle.director.pose(U)}},camera(cam){battle?.director?.camera(cam,scam,camBlocked)},stop(){clearTimeout(bannerTimer);waypoint=null;worldActive=false;if(root){clear();close();root.hidden=true}},get paused(){return paused},get templePrompt(){return (loc?.room==='temple'||step()?.[0]==='lt')&&!locked()&&distance()<4.6&&!g.flyOn&&!g.car},get fighting(){return !!battle},get slowed(){return slow>0}}
 })();
 
 function stepGame(dt,t){
@@ -5108,11 +5130,12 @@ function stepGame(dt,t){
  if(G.flyOn)flyStep(dt,t);else if(FX.fl)fxFlash(dt);
  /* doors */
  G.act=null;
- if(!fz&&!G.sb&&!G.flyOn){if(IN){if(GIC?GIC.exit(G):(G.z>1.5&&Math.abs(G.x)<1.5&&G.y-IY<1))G.act={t:'exit'};if(GIC&&!G.act)giPoi(G);if(!G.act&&GIC&&GIC.k==='temple')G.act={t:'exit'}}
+ if(!fz&&!G.sb&&!G.flyOn){if(IN){if(GIC?GIC.exit(G):(G.z>1.5&&Math.abs(G.x)<1.5&&G.y-IY<1))G.act={t:'exit'};if(GIC&&!G.act)giPoi(G);}
   else if(entAct(G)){}
   else if(SC.gh){let bd=4.2;for(let i=0;i<SC.gh.length;i++){const hh=SC.gh[i];if(Math.abs(hh[0]-G.x)>14||Math.abs(hh[2]-G.z)>14)continue;const p=doorPos(i,3.9),d=Math.hypot(p[0]-G.x,p[1]-G.z);if(d<bd&&Math.abs(G.y-hh[1])<2.5){bd=d;G.act={t:'enter',i}}}}}
  if(!fz&&!G.sb&&!IN&&!G.flyOn&&!G.act&&SC.Tr.poi){let bd=1e9,bp=null;for(const o of SC.Tr.poi){const d=Math.hypot(o.x-G.x,o.z-G.z);if(d<o.r&&d<bd&&Math.abs(G.y-o.y)<4){bd=d;bp=o}}if(bp)G.act={t:'look',poi:bp}}
  CARS.tick(dt);NPCS.tick(dt);
+ if(G.act&&Quest.templePrompt)G.act=null;
  if(G.actQ){G.actQ=false;if(G.act&&!Quest.fighting)doAct()}
  updAct();fxHudUpd();
  /* facing, lean */
