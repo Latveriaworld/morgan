@@ -2946,12 +2946,99 @@ const fxPlace=(P,p,q,s)=>{const T=THREE;P.fm.matrix.compose(p,q,s).multiply(P.or
 function fxFlash(dt){const F=FX.fl;if(!F)return;F.t+=dt;const u=F.t/.7;if(u>=1){if(F.s.parent)F.s.parent.remove(F.s);F.s.material.dispose();FX.fl=null;return}F.s.material.opacity=(1-u)*(1-u);F.s.scale.setScalar(4+u*14)}
 function fxBang(pos){const s=fxSprite();s.position.copy(pos);s.scale.setScalar(4);S3.scene.add(s);FX.fl={s,t:0}}
 function releaseSuit(S){for(const g of S.pads){g.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});if(g.parent)g.parent.remove(g)}for(const p of S.parts){p.skin.geometry.dispose();p.gl.material.dispose()}for(const f of S.fls)f.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}})}
-function fxReset(quiet){const G=GAME;const S=FX.S;if(S){releaseSuit(S);for(const p of S.parts){if(p.skin.parent)p.skin.parent.remove(p.skin);if(p.fm.parent)p.fm.parent.remove(p.fm)}for(const f of S.fls)if(f.parent)f.parent.remove(f);if(S.lt.parent)S.lt.parent.remove(S.lt)}FX.S=null;
+function fxReset(quiet){const G=GAME;if(G.drop){scam.yaw=G.drop.yaw;scam.pitch=G.drop.pitch;G.drop=null;G.fov=0;if(G.mesh)G.mesh.rotation.set(0,G.face,0)}const S=FX.S;if(S){releaseSuit(S);for(const p of S.parts){if(p.skin.parent)p.skin.parent.remove(p.skin);if(p.fm.parent)p.fm.parent.remove(p.fm)}for(const f of S.fls)if(f.parent)f.parent.remove(f);if(S.lt.parent)S.lt.parent.remove(S.lt)}FX.S=null;
  if(FX.fl){if(FX.fl.s.parent)FX.fl.s.parent.remove(FX.fl.s);FX.fl.s.material.dispose();FX.fl=null}if(FX.streak){FX.streak.material.dispose();FX.streak.geometry.dispose();if(FX.streak.parent)FX.streak.parent.remove(FX.streak);FX.streak=null}
  G.suit=0;G.flyOn=false;G.sb=false;G.landing=false;G.ff=0;if(G.mesh){G.mesh.rotation.order='XYZ';tonyVis(G.mesh,true)}
  try{wrap.classList.remove('fly','suit')}catch(e){}if(FX.aud&&SND.c){FX.aud.g.gain.value=0;FX.aud.og.gain.value=0}}
 /* random spot out in front of the camera, used for parts arriving and leaving */
 const fxFar=(c,lo,hi)=>{const a=Math.atan2(-Math.cos(scam.yaw),-Math.sin(scam.yaw))+(Math.random()-.5)*1.5,r=lo+Math.random()*(hi-lo);return new THREE.Vector3(c.x+Math.cos(a)*r,c.y+10+Math.random()*45,c.z+Math.sin(a)*r)};
+// Open-air rescue. Measure clearance at the apex or when leaving a ledge.
+function beginDrop(){
+ const G=GAME;
+ if(!G.on||G.suit!==0||G.sb||G.flyOn||G.car||G.int||G.tr||G.lockMotion||Quest.fighting||!fxTony()||G.mesh.userData.rig)return false;
+ flyTops();
+ if(G.y-flyGround(G.x,G.z,G.y)<40)return false;
+ const U=G.mesh.userData,vx=G.vx,vz=G.vz;
+ G.drop={age:0,speed:Math.min(9,Math.max(0,-G.vy)),yaw:scam.yaw,pitch:scam.pitch,
+  dist:G.cd||scam.dist,pose:U.bones.map(b=>b.quaternion.clone()),heard:new Set(),
+  pos:new THREE.Vector3(),rot:new THREE.Quaternion()};
+ suitStart();G.vx=vx;G.vz=vz;G.coy=G.jb=0;G.jumpQ=false;G.act=null;
+ for(const p of FX.S.parts){
+  const name=p.bone.name;
+  p.side=name.endsWith('_L')?1:name.endsWith('_R')?-1:0;
+  p.stage=/Foot|Shin/.test(name)?0:/Thigh|Hips/.test(name)?1:/Hand|Fore/.test(name)?2:/UpArm|Spine/.test(name)?3:/Chest/.test(name)?4:5;
+  p.d=.24+p.stage*.18+(p.side<0?.045:0);p.D=.86;
+ }
+ return true;
+}
+function dropTick(dt){
+ const G=GAME,D=G.drop,M=G.mesh,U=M.userData,S=FX.S;
+ const a=D.age=Math.min(2.95,D.age+dt),ease=(t,len)=>fxEase((a-t)/len);
+ const dive=ease(0,1.05)*(1-ease(1.82,.98)),brake=ease(1.99,.88),flare=Math.sin(Math.PI*brake);
+ // Keep momentum out of the jump, then bleed off drift. Reserve room for the pull-up.
+ const damp=Math.exp(-dt*1.75),x=G.x+G.vx*dt,z=G.z+G.vz*dt;
+ if(G.y-flyGround(x,z,G.y)>9&&!hit(x,z,G.y)){G.x=x;G.z=z;G.vx*=damp;G.vz*=damp}
+ else G.vx=G.vz=0;
+ const space=G.y-flyGround(G.x,G.z,G.y);
+ G.vy=Math.max(-Math.max(0,space-5)*3,-(D.speed+9.81*a)*(1-brake)+3*brake);
+ G.y+=G.vy*dt;G.cy=SC.pY=G.y;
+ const bank=.26*Math.sin(a*3.2)*dive,blend=ease(0,.47);
+ M.rotation.set(1.54*dive-.11*flare,G.face,bank,'YXZ');
+ M.position.set(0,-.95,0).applyQuaternion(M.quaternion);
+ M.position.x+=G.x;M.position.y+=G.y+.95;M.position.z+=G.z;
+ U.body.position.set(0,.95,0);U.body.rotation.set(0,0,0);
+ const B=U.bn||(U.bn=Object.fromEntries(U.bones.map(b=>[b.name,b])));
+ B.Hips.position.copy(U.hip0);
+ for(const b of U.bones)if(SKB.includes(b.name))b.rotation.set(0,0,0);
+ B.Spine.rotation.x=-.08*dive;B.Chest.rotation.y=bank*.38;
+ B.Head.rotation.x=-.16*dive+.16*flare;
+ for(const s of [1,-1]){
+  const side=s>0?'_L':'_R',sway=s*Math.sin(a*5)*dive;
+  B['UpArm'+side].rotation.set(.05+.26*dive+.09*sway,0,s*(.62-.47*dive-.18*flare));
+  B['Fore'+side].rotation.x=-.22-.17*dive+.08*sway;
+  B['Hand'+side].rotation.set(0,-s*dive,s*1.05*(1-dive));
+  B['Thigh'+side].rotation.set(.12-.18*dive+.09*sway-.33*flare,0,s*(.05+.09*dive));
+  B['Shin'+side].rotation.x=.2+.16*dive+.11*sway+.55*flare;
+  B['Foot'+side].rotation.x=.6+.42*dive;
+ }
+ if(blend<1)U.bones.forEach((b,i)=>b.quaternion.slerp(D.pose[i],1-blend));
+ M.updateMatrixWorld(true);
+ fxFlash(dt);S.lt.intensity*=Math.exp(-dt*8);
+ const sn=Math.sin(G.face),cs=Math.cos(G.face);
+ for(const p of S.parts){
+  if(p.done||a<p.d)continue;
+  const u=(a-p.d)/p.D;
+  if(u>=1){
+   p.done=true;p.fm.visible=false;S3.scene.remove(p.fm);p.skin.visible=true;
+   if(!D.heard.has(p.stage)){D.heard.add(p.stage);fxSnd('clank');S.lt.intensity=3}
+   continue;
+  }
+  const O=fxTgt(p,p.o),e=fxEase(u),r=1-e;
+  const lateral=p.side*(3.7*r+Math.sin(e*Math.PI)*.81),back=(6-p.stage*1.65)*r;
+  D.pos.copy(O.p);D.pos.x+=cs*lateral-sn*back;D.pos.z-=sn*lateral+cs*back;D.pos.y+=r*(4.5+p.stage*.34);
+  D.rot.slerpQuaternions(p.q0,O.q,fxEase(u*1.3));
+  p.fm.visible=true;p.gl.material.opacity=Math.min(1,3*r);fxPlace(p,D.pos,D.rot,O.s);
+ }
+ if(!D.sealed&&S.parts.every(p=>p.done)){
+  D.sealed=true;tonyVis(M,false);for(const p of S.pads)p.visible=true;
+  wrap.classList.add('suit');fxSnd('boom');fxBang(D.pos.set(G.x,G.y+1,G.z));
+ }
+ const fire=ease(1.98,.23);
+ if(fire){
+  S.fls.forEach((f,i)=>{f.visible=true;f.scale.set(1,fire*(.5+1.65*flare)*(i<2?.7:1.2),1)});
+  S.lt.intensity=1.4+3*flare;fxAudio(fire*(.25+.72*flare));
+ }
+ const cut=ease(0,.88)*(1-ease(1.95,1)),side=.32*(1-cut);
+ scam.yaw=D.yaw+cut*1.23;scam.pitch=D.pitch+(.32-D.pitch)*cut;
+ scam.tx=G.x+side*Math.cos(scam.yaw);scam.tz=G.z-side*Math.sin(scam.yaw);scam.ty=G.y+1.48-.5*cut;
+ G.cd=D.dist+(4.1-D.dist)*cut;G.fov=7*cut;
+ const cp=Math.cos(scam.pitch);
+ for(let d=.25;d<G.cd;d+=.25)if(camBlocked(scam.tx+d*cp*Math.sin(scam.yaw),scam.ty+d*Math.sin(scam.pitch),scam.tz+d*cp*Math.cos(scam.yaw),false)){G.cd=Math.max(.18,d-.25);break}
+ if(a>=2.95){
+  G.drop=null;G.suit=2;G.sb=false;G.jh=G.jumpQ=false;G.jb=G.at=G.bank=0;G.shoulder=.32;
+  takeoff();G.liftT=0;G.fvy=G.vy=3;fxHudUpd();
+ }
+}
 function suitStart(){const G=GAME,M=G.mesh;const S=FX.S=suitMake(M),T=THREE;M.updateMatrixWorld(true);const root=new T.Vector3(G.x,G.y+1,G.z);
  S.parts.forEach((P,i)=>{P.d=.08+i*.108+hash(i,97)*.16;P.D=1.02+hash(i,87)*.36;P.p0=fxFar(root,45,100);P.q0=new T.Quaternion().setFromEuler(new T.Euler(Math.random()*6,Math.random()*6,Math.random()*6));P.o={p:new T.Vector3(),q:new T.Quaternion(),s:new T.Vector3()};P.S=S;P.fm.visible=false;P.gl.visible=true;S3.scene.add(P.fm)});
  G.suit=1;G.sb=true;FX.t0=0;fxSnd('whoosh');msg('Suit protocol engaged…');setTimeout(()=>msg(''),2200);G.vx=G.vz=0}
@@ -4993,7 +5080,7 @@ function tick(dt,t){
  clock+=dt;
  if(loc.pending&&same())assign();
  if(battle&&npc){duel(dt);if(!battle||paused)return}
- const [k,id,task]=step(),who=id.replace('!',''),d=distance(),near=d<4.6&&!g.flyOn&&!g.car;
+ const [k,id,task]=step(),who=id.replace('!',''),d=distance(),near=d<4.6&&!g.drop&&!g.flyOn&&!g.car;
  if(battle&&!npc){battle.loading=(battle.loading||0)+dt;
  if(battle.loading>18){show('Opponent unavailable','Check that latveria-characters.js loaded, then reload the page.');if(practice)btn('Choose opponent',opponents);btn('Reload',()=>location.reload());btn('Leave',()=>endGame());return}}
  if(!npc&&who!=='-'){npc=NPCS.l.find(n=>n.kind===who);if(npc)npc.busy=true}
@@ -5087,6 +5174,7 @@ return {start,tick,combatTime,combatPose(U,dt){motion.pose(g.lockMotion,U,dt,sho
 
 function stepGame(dt,t){
  const G=GAME,Tr=SC.Tr,K=G.keys,IN=!!G.int,hA=IN?ihA:(x,z)=>gndH(x,z,G.y),hitF=IN?ihit:hit,fz=G.tr;SC.pY=G.y;
+ if(G.drop){dropTick(dt);return}
  const turn=(K.qr?1:0)-(K.ql?1:0);if(turn&&!G.lockMotion){scam.yaw+=turn*1.9*dt;G.lookT=1.5}
  let ix=(fz||G.sb||G.car)?0:(K.r?1:0)-(K.l?1:0)+G.jx,iz=(fz||G.sb||G.car)?0:(K.f?1:0)-(K.b?1:0)+G.jy,m=Math.hypot(ix,iz);
  if(G.lockMotion?.cinematic)ix=iz=m=0;
@@ -5123,6 +5211,7 @@ function stepGame(dt,t){
   if(G.jb>0&&(gnd||G.coy>0)){G.vy=G.wade?6.6:(IN?5.2:8.8);G.grounded=false;G.coy=0;G.jb=0;G.jumping=true;G.y+=.02;G.at=0;SND.jump(surfNow())}
   if(G.jumping&&G.vy>0&&!G.jh&&G.at>.095){G.vy*=.4;G.jumping=false}
   if(G.grounded&&G.vy<=0){if(G.y-ny<=.4+sp*h*1.8){const dy=ny-G.y;if(Math.abs(dy)>.06)G.stepOff=Math.max(-.14,(G.stepOff||0)-dy);G.y=ny;G.vy=0}else G.grounded=false}
+  if(!G.grounded&&G.vy<=0&&G.y-ny>=40&&beginDrop()){dropTick(h*(n-s));return}
   if(!G.grounded){G.at=(G.at||0)+h;const gg=G.vy>0?(G.vy<1.8?15:24):40;G.vy=Math.max(-48,G.vy-gg*h);G.y+=G.vy*h;
    if(IN&&!GIC&&G.vy>0&&G.x<3.1){const lv=G.y-IY>1.7?F2:0,top=IY+lv+(lv?CHT-F2-.25:F2-.25)-1.75;if(G.y>top){G.y=top;G.vy=0}}
    if(G.y<=ny&&G.vy<=0){const imp=-G.vy;if(imp>5&&G.at>.3)SND.land(imp,surfNow());if(imp>6){G.land=Math.min(1,(imp-5)/16);const f=1-.5*G.land;G.vx*=f;G.vz*=f}G.y=ny;G.vy=0;G.grounded=true;G.jumping=false;G.land=Math.max(G.land,.11+Math.min(.15,sp*.016))}}}
