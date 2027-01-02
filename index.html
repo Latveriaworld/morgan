@@ -213,7 +213,7 @@ html.intro #introv,#introv.iv-live{display:block}
 if(!seen && location.hash!=='#world'){document.documentElement.classList.add('intro');if(calm)document.documentElement.classList.add('intro-still');try{sessionStorage.setItem('ivSeen','1')}catch(e){}/* failsafe: the site can never stay behind a black screen */setTimeout(function(){var h=document.documentElement;if(h.classList.contains('intro')){h.classList.remove('intro');var o=document.getElementById('introv');if(o&&o.parentNode)o.parentNode.removeChild(o)}},15000)}}catch(e){}})();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-</head><body><noscript><div style="position:fixed;inset:0;z-index:2147483647;overflow:auto;background:#fff;color:#132323;padding:6vw"><h1>Latveria</h1><p>Explore Doomstadt and Castle Von Doom in 3D, play a browser game as Tony Stark and learn Latverian. An independent Marvel fan project.</p><p>Enable JavaScript to explore the world and play, or read the guides below.</p><nav><a href="/latveria-guide.html">Latveria</a> <a href="/play.html">Game</a> <a href="/doctor-doom.html">Doctor Doom</a> <a href="/secret-wars.html">Secret Wars</a> </nav></div></noscript>
+<meta property="og:image" content="https://www.latveria.in/atlas-v1/p.10.webp"><meta name="twitter:image" content="https://www.latveria.in/atlas-v1/p.10.webp"></head><body><noscript><div style="position:fixed;inset:0;z-index:2147483647;overflow:auto;background:#fff;color:#132323;padding:6vw"><h1>Latveria</h1><p>Explore Doomstadt and Castle Von Doom in 3D, play a browser game as Tony Stark and learn Latverian. An independent Marvel fan project.</p><p>Enable JavaScript to explore the world and play, or read the guides below.</p><nav><a href="/latveria-guide.html">Latveria</a> <a href="/play.html">Game</a> <a href="/doctor-doom.html">Doctor Doom</a> <a href="/secret-wars.html">Secret Wars</a> </nav></div></noscript>
 <script src="/lv-data-24d628acdf7e.js"></script>
 <script src="/lv-data-0a27692eafb9.js"></script>
 <div id="introv" role="presentation"><div class="iv-bg" aria-hidden="true"></div><canvas class="iv-gl" aria-hidden="true"></canvas><div class="iv-flash" aria-hidden="true"></div><button class="iv-skip" type="button">Skip intro</button></div>
@@ -4106,8 +4106,8 @@ function homeView(){
   <div class="hx-in"><div>
    <p class="hx-tag">Explore Latveria like never before.</p>
    <h1 id="hx-t"><span class="ln"><span>Beyond the</span></span><span class="ln"><span>Ordinary.</span></span></h1>
-   <p class="hx-sub">Discover the language, history and world of Latveria.</p>
-   <div class="hx-cta">${hBtn('Begin Learning','#learn')}${hBtn('Explore the World','#world','ol')}${hBtn('Discover the Codex','#codex','tx')}</div>
+   <p class="hx-sub">Learn the Latverian language, explore Doctor Doom’s homeland and <a href="/play.html" style="color:inherit;text-decoration:underline;text-underline-offset:4px">play as Tony Stark</a>.</p>
+   <div class="hx-cta">${hBtn('Begin Learning','#learn')}${hBtn('Explore the World','#world','ol')}${hBtn('Latveria Guide','/latveria-guide.html','tx')}</div>
   </div>
   <aside class="hx-side" aria-label="Destinations"><h2>Destinations</h2><ol>
    ${[['#learn','Learn Latverian','01'],['#codex','The Codex','02'],['#lore','History &amp; Lore','03'],['#world','The 3D World','04']].map(([h,t,n])=>`<li><a href="${h}"><i>${n}</i>${t}${IC.arrow}</a></li>`).join('')}
