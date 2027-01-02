@@ -1,0 +1,28 @@
+# Latveria.in
+
+> Latveria.in is a free, independent fan project featuring a 3D browser game starring Tony Stark, an interactive map of Doctor Doom's homeland, and a course in a constructed Latverian language.
+
+The campaign, map and language are fan creations. The site is unaffiliated with Marvel or Disney. The Secret Wars guide covers the comics separately from the game's original story.
+
+## Gameplay
+
+- [Game guide and first mission](https://www.latveria.in/play.html) — Start here for the missing shipment in Doomstadt, the gold objective marker, journal and travel controls, and how lessons unlock missions.
+- [Play the game](https://www.latveria.in/game.html) — Launch the interactive campaign as Tony Stark. This JavaScript page loads large game assets. Use the game guide for text explanations.
+
+## Explore Latveria
+
+- [Map and locations](https://www.latveria.in/latveria-guide.html) — Find Doomstadt, Castle Von Doom and Mt. Victorum. Exploring the globe does not advance the campaign.
+- [Latveria.in homepage](https://www.latveria.in/) — Open the 3D world, language lessons, practice exercises, Codex and Doom Chronicles.
+
+## Latverian language
+
+- [Learn Latverian](https://www.latveria.in/learn/) — Try a short lesson on articles, plurals and adjectives, then continue to the interactive course or look up words in the Codex.
+
+## Comics and lore
+
+- [Doctor Doom and Latveria](https://www.latveria.in/doctor-doom.html) — Victor von Doom's science, sorcery and rule of Latveria, with a separate discussion of the game's mystery.
+- [Secret Wars and Battleworld](https://www.latveria.in/secret-wars.html) — Compare the 1984 and 2015 comics, find reading recommendations and learn about God Emperor Doom. Contains spoilers.
+
+## Project information
+
+- [About Latveria.in](https://www.latveria.in/about/) — Project background, fan-created material and support contact for reporting game or website issues.
